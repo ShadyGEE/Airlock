@@ -1,0 +1,23 @@
+{
+  "name": "@airlock/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ./scripts/build.mjs",
+    "dev": "next dev",
+    "lint": "eslint --config ./eslint.config.mjs app e2e next.config.ts --max-warnings=0",
+    "typecheck": "node ../../node_modules/typescript/bin/tsc -p tsconfig.typecheck.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@simplewebauthn/browser": "^13.3.0",
+    "@airlock/ui": "workspace:*",
+    "next": "^15.2.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "eslint-config-next": "^15.5.14"
+  }
+}

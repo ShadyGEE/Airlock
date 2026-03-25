@@ -1,0 +1,14 @@
+node_modules
+.turbo
+.next
+dist
+coverage
+.env
+.env.local
+playwright-report
+test-results
+apps/**/.next
+apps/**/dist
+packages/**/dist
+packages/db/prisma/dev.db
+packages/db/prisma/dev.db-journal

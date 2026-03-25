@@ -1,0 +1,33 @@
+{
+  "name": "airlock",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.8.0",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --parallel",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "playwright test",
+    "test:e2e:list": "playwright test --list",
+    "format": "turbo run format",
+    "db:generate": "pnpm --filter @airlock/db prisma:generate",
+    "db:migrate": "pnpm --filter @airlock/db prisma:migrate",
+    "db:seed": "pnpm --filter @airlock/db seed"
+  },
+  "devDependencies": {
+    "@next/eslint-plugin-next": "^15.5.14",
+    "@playwright/test": "^1.55.0",
+    "@eslint/js": "^9.22.0",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@typescript-eslint/parser": "^8.26.1",
+    "@types/node": "^22.13.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "turbo": "^2.4.4",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}

@@ -1,0 +1,361 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MembershipRole {
+  OWNER
+  APPROVER
+  OPERATOR
+}
+
+enum ConnectorProvider {
+  GMAIL
+  GCAL
+  SLACK
+  BROWSER
+}
+
+enum ConnectorStatus {
+  ACTIVE
+  DISCONNECTED
+  ERROR
+}
+
+enum PlanActorType {
+  USER
+  AGENT
+  SERVICE
+}
+
+enum PlanStatus {
+  DRAFT
+  VALIDATED
+  SIMULATED
+  READY
+  AWAITING_APPROVAL
+  BLOCKED
+  EXECUTING
+  SUCCEEDED
+  FAILED
+  PARTIAL_SUCCESS
+  ROLLBACK_AVAILABLE
+  ROLLED_BACK
+  ROLLBACK_FAILED
+}
+
+enum PolicyDecision {
+  ALLOW
+  REQUIRE_APPROVAL
+  BLOCK
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model Organization {
+  id          String         @id @default(cuid())
+  name        String
+  slug        String         @unique
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  memberships Membership[]
+  agents      Agent[]
+  connectors  Connector[]
+  policies    Policy[]
+  actionPlans ActionPlan[]
+  auditEvents AuditEvent[]
+  passkeys    Passkey[]
+  sessions    AuthSession[]
+  webauthnChallenges WebAuthnChallenge[]
+}
+
+model User {
+  id          String       @id @default(cuid())
+  email       String       @unique
+  displayName String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  memberships Membership[]
+  passkeys    Passkey[]
+  sessions    AuthSession[]
+  webauthnChallenges WebAuthnChallenge[]
+}
+
+model Membership {
+  id             String         @id @default(cuid())
+  organizationId String
+  userId         String
+  role           MembershipRole
+  createdAt      DateTime       @default(now())
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+}
+
+model Agent {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  externalId     String       @unique
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model Connector {
+  id             String               @id @default(cuid())
+  organizationId String
+  provider       ConnectorProvider
+  displayName    String
+  status         ConnectorStatus      @default(ACTIVE)
+  scopesJson     Json
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  credential     ConnectorCredential?
+  actionSteps    ActionStep[]
+
+  @@unique([organizationId, provider, displayName])
+}
+
+model ConnectorCredential {
+  id            String    @id @default(cuid())
+  connectorId   String    @unique
+  keyVersion    String
+  encryptedJson Json
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  connector     Connector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+}
+
+model Policy {
+  id             String          @id @default(cuid())
+  organizationId String
+  name           String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  versions       PolicyVersion[]
+
+  @@unique([organizationId, name])
+}
+
+model PolicyVersion {
+  id        String    @id @default(cuid())
+  policyId  String
+  version   Int
+  rego      String
+  isActive  Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  policy    Policy    @relation(fields: [policyId], references: [id], onDelete: Cascade)
+
+  @@unique([policyId, version])
+}
+
+model ActionPlan {
+  id               String          @id @default(cuid())
+  organizationId   String
+  actorType        PlanActorType
+  actorId          String
+  goal             String
+  sourceJson       Json
+  metadataJson     Json?
+  status           PlanStatus
+  planHash         String
+  riskScore        Int
+  riskLevel        RiskLevel
+  policyDecision   PolicyDecision
+  approvalRequired Boolean
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  organization     Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  steps            ActionStep[]
+  simulations      Simulation[]
+  approvals        Approval[]
+  executions       Execution[]
+  rollbackJobs     RollbackJob[]
+}
+
+model ActionStep {
+  id                String      @id @default(cuid())
+  planId            String
+  stepIndex         Int
+  kind              String
+  connectorId       String
+  provider          String
+  inputJson         Json
+  preconditionsJson Json?
+  expectedDiffJson  Json?
+  idempotencyKey    String
+  reversible        String
+  compensatorKind   String?
+  status            String
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  plan              ActionPlan  @relation(fields: [planId], references: [id], onDelete: Cascade)
+  connector         Connector   @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+  executionSteps    ExecutionStep[]
+}
+
+model Simulation {
+  id                  String      @id @default(cuid())
+  planId              String
+  summary             String
+  warningsJson        Json
+  blastRadiusJson     Json
+  reversible          String
+  beforeSnapshotJson  Json?
+  predictedAfterJson  Json?
+  diffJson            Json?
+  artifactsJson       Json
+  freshnessTtlSeconds Int
+  createdAt           DateTime    @default(now())
+  plan                ActionPlan  @relation(fields: [planId], references: [id], onDelete: Cascade)
+}
+
+model Approval {
+  id             String      @id @default(cuid())
+  planId         String
+  planHash       String
+  requestedBy    String
+  decidedBy      String?
+  decision       String?
+  decisionNote   String?
+  stepUpRequired Boolean     @default(false)
+  stepUpVerified Boolean     @default(false)
+  expiresAt      DateTime
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  plan           ActionPlan  @relation(fields: [planId], references: [id], onDelete: Cascade)
+}
+
+model ApprovalChallenge {
+  id        String    @id @default(cuid())
+  planId    String
+  planHash  String
+  userId    String
+  challenge String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model Execution {
+  id         String          @id @default(cuid())
+  planId     String
+  workflowId String
+  runNumber  Int
+  status     String
+  startedAt  DateTime?
+  finishedAt DateTime?
+  errorJson  Json?
+  createdAt  DateTime        @default(now())
+  plan       ActionPlan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+  steps      ExecutionStep[]
+}
+
+model ExecutionStep {
+  id                      String     @id @default(cuid())
+  executionId             String
+  actionStepId            String
+  attempt                 Int
+  status                  String
+  beforeSnapshotJson      Json?
+  afterSnapshotJson       Json?
+  providerRequestId       String?
+  providerResponseExcerpt String?
+  errorJson               Json?
+  createdAt               DateTime   @default(now())
+  updatedAt               DateTime   @updatedAt
+  execution               Execution  @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  actionStep              ActionStep @relation(fields: [actionStepId], references: [id], onDelete: Cascade)
+}
+
+model RollbackJob {
+  id          String      @id @default(cuid())
+  planId      String
+  executionId String?
+  status      String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  plan        ActionPlan  @relation(fields: [planId], references: [id], onDelete: Cascade)
+}
+
+model AuditEvent {
+  id             String       @id @default(cuid())
+  organizationId String
+  entityType     String
+  entityId       String
+  sequenceNo     Int
+  eventType      String
+  payloadJson    Json
+  prevHash       String?
+  hash           String
+  occurredAt     DateTime
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model Artifact {
+  id             String    @id @default(cuid())
+  organizationId String
+  objectKey      String
+  mediaType      String
+  metadataJson   Json?
+  createdAt      DateTime  @default(now())
+}
+
+model Passkey {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String
+  credentialId   String       @unique
+  publicKey      String
+  counter        Int          @default(0)
+  deviceType     String?
+  backedUp       Boolean?
+  transportsJson Json?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AuthSession {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String
+  tokenHash      String
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model WebAuthnChallenge {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String
+  challenge      String
+  kind           String
+  expiresAt      DateTime
+  consumedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind, expiresAt])
+}

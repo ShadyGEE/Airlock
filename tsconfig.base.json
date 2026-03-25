@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "useUnknownInCatchVariables": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "sourceMap": true,
+    "baseUrl": ".",
+    "paths": {
+      "@airlock/contracts": ["packages/contracts/src/index.ts"],
+      "@airlock/crypto": ["packages/crypto/src/index.ts"],
+      "@airlock/policy": ["packages/policy/src/index.ts"],
+      "@airlock/audit": ["packages/audit/src/index.ts"],
+      "@airlock/connectors": ["packages/connectors/src/index.ts"],
+      "@airlock/db": ["packages/db/src/index.ts"],
+      "@airlock/ui": ["packages/ui/src/index.ts"],
+      "@airlock/testkits": ["packages/testkits/src/index.ts"]
+    }
+  }
+}
