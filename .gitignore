@@ -10,5 +10,7 @@ test-results
 apps/**/.next
 apps/**/dist
 packages/**/dist
+*.tsbuildinfo
+apps/**/tsconfig*.tsbuildinfo
 packages/db/prisma/dev.db
 packages/db/prisma/dev.db-journal
